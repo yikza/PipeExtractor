@@ -66,6 +66,7 @@ import org.schabi.newpipe.extractor.localization.TimeAgoParser;
 import org.schabi.newpipe.extractor.localization.TimeAgoPatternsManager;
 import org.schabi.newpipe.extractor.services.youtube.ItagItem;
 import org.schabi.newpipe.extractor.services.youtube.PoTokenProvider;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeFallbackPlayer;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeMetaInfoHelper;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper;
@@ -140,6 +141,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     // Also because a nonce should be unique, it should be different between clients used, so
     // three different strings are used.
     private String visionOsCpn;
+    private boolean usedFallbackPlayerResponse;
     @Nullable
     private String liveChatContinuation;
 
@@ -685,7 +687,11 @@ public class YoutubeStreamExtractor extends StreamExtractor {
 
         // We cannot store the subtitles list because the media format may change
         final List<SubtitlesStream> subtitlesToReturn = new ArrayList<>();
-        final JsonArray captionsArray = playerCaptionsTracklistRenderer.getArray("captionTracks");
+        if (playerCaptionsTracklistRenderer == null) {
+            return subtitlesToReturn;
+        }
+        final JsonArray captionsArray = playerCaptionsTracklistRenderer
+                .getArray("captionTracks", new JsonArray());
         // TODO: use this to apply auto translation to different language from a source language
         // final JsonArray autoCaptionsArray = renderer.getArray("translationLanguages");
 
@@ -741,6 +747,20 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     private void setStreamType() {
+        if (usedFallbackPlayerResponse) {
+            // VOD responses from the embedded client can contain a non-empty liveStreamability
+            // object, so only trust videoDetails.isLive for this fallback.
+            final JsonObject videoDetails = playerResponse.getObject(VIDEO_DETAILS);
+            if (videoDetails.getBoolean("isLive", false)) {
+                streamType = StreamType.LIVE_STREAM;
+            } else if (videoDetails.getBoolean("isPostLiveDvr", false)) {
+                streamType = StreamType.POST_LIVE_STREAM;
+            } else {
+                streamType = StreamType.VIDEO_STREAM;
+            }
+            return;
+        }
+
         if (playerResponse.getObject(PLAYABILITY_STATUS).has("liveStreamability")) {
             streamType = StreamType.LIVE_STREAM;
         } else if (playerResponse.getObject(VIDEO_DETAILS)
@@ -935,15 +955,41 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         playerResponse = YoutubeStreamHelper.getVisionOsPlayerResponse(contentCountry,
                 localization, videoId, visionOsCpn);
 
-        checkPlayabilityStatus(playerResponse.getObject(PLAYABILITY_STATUS));
+        //checkPlayabilityStatus(playerResponse.getObject(PLAYABILITY_STATUS));
+        try {
+            checkPlayabilityStatus(playerResponse.getObject(PLAYABILITY_STATUS));
+        } catch (final SignInConfirmNotBotException | ContentNotAvailableException e) {
+            // The visionOS client reports sign-in requirements in several ways: the classic
+            // "Sign in to confirm you're not a bot" (SignInConfirmNotBotException), but also
+            // generic LOGIN_REQUIRED reasons such as "Please sign in", which
+            // checkPlayabilityStatus turns into a plain ContentNotAvailableException. Try the
+            // fallback client chain (web_embedded -> tv_samsung -> visionos) in both cases and
+            // only rethrow the original exception (with the fallback errors suppressed) if
+            // every fallback client fails.
+            try {
+                final JsonObject fallbackResponse = YoutubeFallbackPlayer.fetch(
+                        getDownloader(), localization, videoId);
+                checkPlayabilityStatus(fallbackResponse.getObject(PLAYABILITY_STATUS));
+                if (isPlayerResponseNotValid(fallbackResponse, videoId)) {
+                    throw new ExtractionException("Fallback player response is not valid");
+                }
+                playerResponse = fallbackResponse;
+                usedFallbackPlayerResponse = true;
+            } catch (final Exception fallbackException) {
+                e.addSuppressed(fallbackException);
+                throw e;
+            }
+        }
+
         if (isPlayerResponseNotValid(playerResponse, videoId)) {
             throw new ExtractionException("VISIONOS player response is not valid");
         }
 
         visionOsStreamingData = playerResponse.getObject(STREAMING_DATA);
 
-        playerCaptionsTracklistRenderer = playerResponse.getObject(CAPTIONS)
-                .getObject(PLAYER_CAPTIONS_TRACKLIST_RENDERER);
+        final JsonObject captions = playerResponse.getObject(CAPTIONS);
+        playerCaptionsTracklistRenderer = captions == null ? null
+                : captions.getObject(PLAYER_CAPTIONS_TRACKLIST_RENDERER);
     }
 
     private void fetchWebClientMetadataAndSetThumbnails(
@@ -971,9 +1017,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                 if (thumbnailWebJsonObj.containsKey(THUMBNAILS)) {
                     thumbnailsArray = thumbnailWebJsonObj.getArray(THUMBNAILS);
                 } else {
-                    thumbnailsArray = playerResponse.getObject(VIDEO_DETAILS)
-                            .getObject(THUMBNAIL)
-                            .getArray(THUMBNAILS);
+                    thumbnailsArray = getPlayerResponseThumbnails();
                 }
             }
         } catch (final Exception e) {
@@ -981,10 +1025,15 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             // compulsory to play contents
             // Set thumbnails from playerResponse
             playerMicroFormatRenderer = new JsonObject();
-            thumbnailsArray = playerResponse.getObject(VIDEO_DETAILS)
-                    .getObject(THUMBNAIL)
-                    .getArray(THUMBNAILS);
+            thumbnailsArray = getPlayerResponseThumbnails();
         }
+    }
+
+    @Nonnull
+    private JsonArray getPlayerResponseThumbnails() {
+        final JsonObject videoDetails = playerResponse.getObject(VIDEO_DETAILS, new JsonObject());
+        final JsonObject thumbnail = videoDetails.getObject(THUMBNAIL, new JsonObject());
+        return thumbnail.getArray(THUMBNAILS, new JsonArray());
     }
 
     /**
@@ -1268,8 +1317,15 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         // Exceptions thrown by
         // YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated are so
         // propagated to the parent which ignores streams in this case
-        streamUrl = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(
-                videoId, streamUrl);
+        // For fallback player responses (web_embedded, tv_samsung, visionos), the n parameter
+        // was already rewritten by WebEmbeddedPlayer/YoutubeFallbackPlayer with the yt-dlp-ejs
+        // solver (when a JsEvaluator is installed). Running the Rhino deobfuscator on top of
+        // that would either fail (dropping every stream) or transform the already-solved value
+        // a second time, so leave those URLs untouched here.
+        if (!usedFallbackPlayerResponse) {
+            streamUrl = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(
+                    videoId, streamUrl);
+        }
 
         // Add the content playback nonce to the stream URL
         streamUrl += "&" + CPN + "=" + contentPlaybackNonce;

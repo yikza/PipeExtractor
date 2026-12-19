@@ -40,6 +40,17 @@ public final class JavaScript {
         }
     }
 
+
+    public static String evaluate(final String script, final String sourceName) {
+        try (Context context = Context.enter()) {
+            context.setInterpretedMode(true);
+            final ScriptableObject scope = context.initSafeStandardObjects();
+            final Object result = context.evaluateString(scope, script, sourceName, 1, null);
+            return Context.toString(result);
+        }
+    }
+
+
     /**
      * Sets an external JavaScript interpreter, that is used to run JavaScript code.
      *

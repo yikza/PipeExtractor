@@ -1,0 +1,11 @@
+# yt-dlp-ejs cozucu scriptleri — kaynak surum ve sha256 kaydi (kurcalanma bekcisi: EjsScriptsTest)
+# Guncelleme: yeni surumu https://pypi.org/project/yt-dlp-ejs/ adresinden indir, iki .js dosyasini
+# degistir, bu dosyadaki surum ve sha256'lari guncelle, :data-extractor:test + cihazda yedek oynatma kanitla.
+version=0.9.0
+released=2026-12-05
+source=https://pypi.org/project/yt-dlp-ejs/
+license=Unlicense AND MIT AND ISC
+lib=yt.solver.lib.min.js
+lib.sha256=e6fe4b2737342acc9d89fa5f92d396327f70e4eb440502559dd10698db4eeb92
+core=yt.solver.core.min.js
+core.sha256=0d53402acfb7633a0cef0f7721a4c6afcaf535e69b9929b3735cd91d86b4d304
