@@ -246,12 +246,10 @@ public final class YoutubeNsigSolver {
             if (js != null) {
                 return js.evaluate(script, "yt-solver");
             }
-            return JavaScript.evaluate(script, "yt-solver");
         } catch (final Exception e) {
-            System.out.println(data);
             e.printStackTrace();
-            return null;
         }
+        return null;
     }
 
     /**

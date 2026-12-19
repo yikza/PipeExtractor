@@ -66,6 +66,7 @@ import org.schabi.newpipe.extractor.localization.TimeAgoParser;
 import org.schabi.newpipe.extractor.localization.TimeAgoPatternsManager;
 import org.schabi.newpipe.extractor.services.youtube.ItagItem;
 import org.schabi.newpipe.extractor.services.youtube.PoTokenProvider;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeEjs;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeFallbackPlayer;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeMetaInfoHelper;
@@ -1322,7 +1323,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         // solver (when a JsEvaluator is installed). Running the Rhino deobfuscator on top of
         // that would either fail (dropping every stream) or transform the already-solved value
         // a second time, so leave those URLs untouched here.
-        if (!usedFallbackPlayerResponse) {
+        if (!usedFallbackPlayerResponse || YoutubeEjs.getEvaluator() == null) {
             streamUrl = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(
                     videoId, streamUrl);
         }
