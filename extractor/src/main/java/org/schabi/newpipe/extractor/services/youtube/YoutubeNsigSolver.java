@@ -248,6 +248,7 @@ public final class YoutubeNsigSolver {
             }
             return JavaScript.evaluate(script, "yt-solver");
         } catch (final Exception e) {
+            System.out.println(data);
             e.printStackTrace();
             return null;
         }
