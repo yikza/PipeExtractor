@@ -60,21 +60,6 @@ public final class YoutubeNsigSolver {
     private static final Pattern PLAYER_URL_PATTERN =
             Pattern.compile("/s/player/([^/?#]+)/([^/?#]+?)\\.vflset(?:/|$)");
 
-    /**
-     * Matches the patches from yt-dlp-ejs' {@code _construct_stdin}: {@code require} reads
-     * from the {@code lib} global and {@code structuredClone} is polyfilled when missing.
-     */
-    private static final String SHIM =
-            "function require(name) {\n"
-                    + "  const result = (lib?.lib ?? lib)[name];\n"
-                    + "  if (!result) { throw `Missing library: ${name}`; }\n"
-                    + "  return result;\n"
-                    + "}\n"
-                    + "if (typeof structuredClone !== \"function\") {\n"
-                    + "  globalThis.structuredClone = function(x) {"
-                    + " return JSON.parse(JSON.stringify(x)); };\n"
-                    + "}\n";
-
     private final JsEvaluator js;
 
     /** Player JS fingerprint; the caches are reset when this changes. */
@@ -230,9 +215,8 @@ public final class YoutubeNsigSolver {
     private String runScript(@Nonnull final List<String> missing,
                              @Nullable final String preprocessedPlayer,
                              @Nullable final String playerJs) {
-        final String lib = resource("yt.solver.lib.min.js");
-        final String core = resource("yt.solver.core.min.js");
-        if (lib == null || core == null) {
+        final String core = resource("yt.min.js");
+        if (core == null) {
             return null;
         }
 
@@ -257,12 +241,14 @@ public final class YoutubeNsigSolver {
                     + ",\"requests\":[" + requests + "],\"output_preprocessed\":true}";
         }
 
-        final String script = lib + "\n" + SHIM + "\n" + core
-                + "\nJSON.stringify(jsc.default(" + data + "));";
+        final String script = core + "\nJSON.stringify(jsc.default(" + data + "));";
         try {
-            if (js != null) return js.evaluate(script, "yt-solver");
+            if (js != null) {
+                return js.evaluate(script, "yt-solver");
+            }
             return JavaScript.evaluate(script, "yt-solver");
         } catch (final Exception e) {
+            e.printStackTrace();
             return null;
         }
     }
