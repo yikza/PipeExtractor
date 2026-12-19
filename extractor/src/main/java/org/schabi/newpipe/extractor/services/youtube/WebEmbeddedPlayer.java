@@ -169,10 +169,11 @@ public final class WebEmbeddedPlayer {
         if (clientVersion == null) {
             throw new ExtractionException("No INNERTUBE_CLIENT_VERSION found in embed page");
         }
-        final String jsUrl = stringField(html, "jsUrl");
+        String jsUrl = stringField(html, "jsUrl");
         if (jsUrl == null) {
             throw new ExtractionException("No jsUrl found in embed page");
         }
+        jsUrl = jsUrl.replace("_es6_", "_");
 
         final JsonObject playerContextConfigs =
                 jsonObjectAfter(html, "\"WEB_PLAYER_CONTEXT_CONFIGS\":");

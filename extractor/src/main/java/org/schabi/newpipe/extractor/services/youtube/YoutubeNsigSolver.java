@@ -246,10 +246,11 @@ public final class YoutubeNsigSolver {
             if (js != null) {
                 return js.evaluate(script, "yt-solver");
             }
+            return JavaScript.evaluate(script, "yt-solver");
         } catch (final Exception e) {
             e.printStackTrace();
+            return null;
         }
-        return null;
     }
 
     /**
@@ -307,7 +308,7 @@ public final class YoutubeNsigSolver {
     }
 
     @Nullable
-    private static String resource(@Nonnull final String name) {
+    public static String resource(@Nonnull final String name) {
         try (InputStream in = YoutubeNsigSolver.class.getResourceAsStream(RESOURCE_PATH + name)) {
             if (in == null) {
                 return null;
