@@ -222,7 +222,7 @@ public final class YoutubeNsigSolver {
 
         final StringBuilder requests = new StringBuilder();
         for (final String challenge : missing) {
-            if (!requests.isEmpty()) {
+            if (requests.length() > 0) {
                 requests.append(',');
             }
             requests.append("{\"type\":\"n\",\"challenges\":[")
