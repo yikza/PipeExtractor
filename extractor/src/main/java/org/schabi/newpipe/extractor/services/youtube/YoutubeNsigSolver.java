@@ -222,7 +222,7 @@ public final class YoutubeNsigSolver {
 
         final StringBuilder requests = new StringBuilder();
         for (final String challenge : missing) {
-            if (requests.length() > 0) {
+            if (!requests.isEmpty()) {
                 requests.append(',');
             }
             requests.append("{\"type\":\"n\",\"challenges\":[")
@@ -249,8 +249,8 @@ public final class YoutubeNsigSolver {
             return JavaScript.evaluate(script, "yt-solver");
         } catch (final Exception e) {
             e.printStackTrace();
-            return null;
         }
+        return null;
     }
 
     /**

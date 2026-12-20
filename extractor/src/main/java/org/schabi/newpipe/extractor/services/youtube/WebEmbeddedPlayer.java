@@ -64,7 +64,7 @@ public final class WebEmbeddedPlayer {
                     + "(KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)";
     private static final String ACCEPT =
             "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-    static final String ACCEPT_LANGUAGE = "en-us,en;q=0.5";
+    static final String ACCEPT_LANGUAGE = "en-gb,en;q=0.5";
     private static final String CLIENT_NUMBER = "56";
 
     private static final Pattern SIGNATURE_TIMESTAMP_PATTERN =
@@ -457,7 +457,7 @@ public final class WebEmbeddedPlayer {
     }
 
     private static boolean looksLikeUrlWithN(@Nonnull final String text) {
-        return (text.startsWith("http://") || text.startsWith("https://"))
+        return (text.startsWith("https://") || text.startsWith("http://"))
                 && (text.contains("n=") || text.contains("/n/"));
     }
 

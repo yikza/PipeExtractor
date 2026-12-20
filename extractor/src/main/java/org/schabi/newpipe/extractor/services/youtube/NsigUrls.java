@@ -24,7 +24,7 @@ import javax.annotation.Nonnull;
  */
 public final class NsigUrls {
 
-    private static final Pattern N_PATH = Pattern.compile("/n/([^/]+)/");
+    public static final Pattern N_PATH = Pattern.compile("/n/([^/]+)/");
 
     private NsigUrls() {
     }

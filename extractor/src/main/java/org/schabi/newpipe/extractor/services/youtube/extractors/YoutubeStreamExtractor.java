@@ -1277,9 +1277,10 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                             return buildAndAddItagInfoToList(videoId, formatData, itagItem,
                                     itagItem.itagType, contentPlaybackNonce, poToken);
                         }
-                    } catch (final ExtractionException ignored) {
+                    } catch (final ExtractionException e) {
                         // If the itag is not supported, the n parameter of HTML5 clients cannot be
                         // decoded or buildAndAddItagInfoToList fails, we end up here
+                        e.printStackTrace();
                     }
                     return null;
                 })

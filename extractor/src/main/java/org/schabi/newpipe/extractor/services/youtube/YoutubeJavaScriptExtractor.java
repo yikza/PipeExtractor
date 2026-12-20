@@ -122,7 +122,7 @@ final class YoutubeJavaScriptExtractor {
             // Script URLs should be relative and not absolute
             final String playerUrl = elem.attr("src");
             if (playerUrl.contains("base.js")) {
-                return playerUrl;
+                return playerUrl.replace("_es6_", "_");
             }
         }
 
